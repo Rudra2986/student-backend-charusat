@@ -1,16 +1,32 @@
 from fastapi import FastAPI, HTTPException
 import psycopg2
 from pydantic import BaseModel
+from fastapi.middleware.cors import CORSMiddleware
+from dotenv import load_dotenv
+import os
+
+load_dotenv()
 
 app = FastAPI()
 
-connection = psycopg2.connect(
-    host="localhost",
-    port=5432,
-    database="postgres",
-    user="postgres",
-    password="rudra"
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],       # Allows specific origins
+    allow_credentials=False,      # Allows cookies/auth headers
+    allow_methods=["*"],         # Allows all HTTP methods (GET, POST, etc.)
+    allow_headers=["*"],         # Allows all headers
 )
+
+# connection = psycopg2.connect(
+#     host="localhost",
+#     port=5432,
+#     database="postgres",
+#     user="postgres",
+#     password="rudra"
+# )
+
+connection = psycopg2.connect(os.getenv('DATABASE_URL'))
 
 class Student(BaseModel):
     id: int = None
@@ -87,7 +103,9 @@ def update_student_record(id: int, student: Student):
         cursor.close()
         raise HTTPException(status_code=200, detail='Record Updated Successfully!')
     except psycopg2.IntegrityError:
-        raise HTTPException(status_code=400, detail='New ID Already Exists')
+        connection.rollback()  # Added
+        cursor.close()         # Added
+        raise HTTPException(status_code=400, detail='Invalid Data or Duplicate ID')
 
 
 # Partial Update
